@@ -1,0 +1,5 @@
+{
+  "name": "근무 캘린더",
+  "description": "A heatmap/Gantt chart visualization of team attendance and leave schedules from Dec 2025 to Jan 2026.",
+  "requestFramePermissions": []
+}
