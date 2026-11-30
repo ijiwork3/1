@@ -4,6 +4,7 @@ import AttendanceGrid from './components/AttendanceGrid';
 import { MemberSettings, LinkManagement } from './components/SettingsPanel';
 import Modal from './components/Modal';
 import { AppConfig, TeamMember, WorkType } from './types';
+import { WORK_TYPE_CONFIG } from './constants';
 
 const STORAGE_KEY_CONFIG = 'aip_squad_config_v2';
 const STORAGE_KEY_MEMBERS = 'aip_squad_members_v2';
@@ -44,6 +45,13 @@ function App() {
   const [isSettingsDirty, setIsSettingsDirty] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | undefined>(undefined);
+
+  const showToast = useCallback((message: string) => {
+    window.clearTimeout(toastTimerRef.current);
+    setToast(message);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3000);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
@@ -72,6 +80,26 @@ function App() {
       };
     }));
   }, []);
+
+  // 드래그로 선택한 영역(여러 셀)을 한 번에 같은 상태로 변경
+  const handleBulkUpdateStatus = useCallback((cells: { memberId: string; date: string }[], type: WorkType) => {
+    if (cells.length === 0) return;
+    const datesByMember = new Map<string, string[]>();
+    cells.forEach(({ memberId, date }) => {
+      const list = datesByMember.get(memberId);
+      if (list) list.push(date);
+      else datesByMember.set(memberId, [date]);
+    });
+
+    setMembers(prev => prev.map(m => {
+      const dates = datesByMember.get(m.id);
+      if (!dates) return m;
+      const leaves = { ...m.leaves };
+      dates.forEach(date => { leaves[date] = type; });
+      return { ...m, leaves };
+    }));
+    showToast(`'${WORK_TYPE_CONFIG[type].label}' ${cells.length}칸 적용 완료!`);
+  }, [showToast]);
 
   const handleTogglePeriodEdit = () => {
     if (!isEditingPeriod) {
@@ -103,8 +131,7 @@ function App() {
   const handleCopyLink = () => {
     const url = window.location.href;
     navigator.clipboard.writeText(url).then(() => {
-      setToast('공유 링크가 복사되었습니다!');
-      setTimeout(() => setToast(null), 3000);
+      showToast('공유 링크가 복사되었습니다!');
     });
   };
 
@@ -237,6 +264,7 @@ function App() {
             endDate={config.endDate}
             members={members}
             onUpdateStatus={handleUpdateStatus}
+            onBulkUpdateStatus={handleBulkUpdateStatus}
             onOpenRoster={() => setShowRosterModal(true)}
           />
         </main>
